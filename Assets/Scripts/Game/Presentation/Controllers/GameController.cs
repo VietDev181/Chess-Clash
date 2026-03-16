@@ -6,6 +6,7 @@ public class GameController : MonoBehaviour
     // ─── Inspector ─────────────────────────────────────────────────────────────
     [SerializeField] private GameObject chesspiecePrefab;
     [SerializeField] private GameObject movePlatePrefab;
+    [SerializeField] private GameObject checkWarningPrefab;
 
     // ─── Injected ──────────────────────────────────────────────────────────────
     private GameService gameService;
@@ -23,6 +24,7 @@ public class GameController : MonoBehaviour
         // Subscribe to domain events
         gameService.OnWinner += HandleWinner;
         gameService.OnTurnChanged += HandleTurnChanged;
+        gameService.OnCheck += HandleCheck;
     }
 
     // ─── Spawn ────────────────────────────────────────────────────────────────
@@ -73,6 +75,32 @@ public class GameController : MonoBehaviour
     public bool PositionOnBoard(int x, int y) => gameService.PositionOnBoard(x, y);
     public string GetCurrentPlayer() => gameService.GetCurrentPlayer() == PlayerColor.White ? "white" : "black";
     public bool IsGameOver() => gameService.IsGameOver();
+    private GameObject checkWarningObject;
+    public void ShowCheckWarning(int x, int y)
+    {
+        if (checkWarningObject != null)
+            Destroy(checkWarningObject);
+
+        GameObject king = GetPosition(x, y);
+
+        checkWarningObject = Instantiate(
+            checkWarningPrefab,
+            king.transform.position,
+            Quaternion.identity
+        );
+    }
+
+    public void ClearCheckWarning()
+    {
+        if (checkWarningObject != null)
+            Destroy(checkWarningObject);
+    }
+
+    private void HandleCheck(int x, int y)
+    {
+        Debug.Log($"SHOW CHECK WARNING AT {x},{y}");
+        ShowCheckWarning(x, y);
+    }
 
     /// <summary>Returns the piece's GameObject at (x,y), or null if empty.</summary>
     public GameObject GetPosition(int x, int y) => pieceObjects[x, y];
@@ -99,6 +127,7 @@ public class GameController : MonoBehaviour
 
     public void NextTurn()
     {
+        ClearCheckWarning(); // xóa cảnh báo cũ trước
         gameService.NextTurn();
     }
 
@@ -115,13 +144,21 @@ public class GameController : MonoBehaviour
 
     private void HandleTurnChanged(PlayerColor newPlayer)
     {
-        // Optional: update turn indicator UI here
+        uiGame.HighlightTurn(newPlayer);
     }
 
     // ─── Unity Lifecycle ──────────────────────────────────────────────────────
     private void Update()
     {
-        // Restart on click after game over
+        if (!gameService.IsGameOver())
+        {
+            gameService.UpdateTimer(Time.deltaTime);
+            uiGame.UpdateClock(
+                gameService.GetWhiteTime(),
+                gameService.GetBlackTime()
+            );
+        }
+
         if (gameService.IsGameOver() && Input.GetMouseButtonDown(0))
         {
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
@@ -133,6 +170,7 @@ public class GameController : MonoBehaviour
         if (gameService == null) return;
         gameService.OnWinner -= HandleWinner;
         gameService.OnTurnChanged -= HandleTurnChanged;
+        gameService.OnCheck -= HandleCheck;
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ public class MovePlate : MonoBehaviour
     {
         if (attack && sr != null)
         {
-            sr.color = new Color(1f, 0f, 0f, 1f);
+            sr.color = new Color(0f, 1f, 0f, 1f);
         }
     }
 
